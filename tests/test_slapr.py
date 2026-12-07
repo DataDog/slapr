@@ -68,7 +68,7 @@ class MockSlackBackend(SlackBackend):
             for ch_id, ch_reactions in channel_reactions.items():
                 self.channel_emojis[ch_id] = [r.emoji for r in ch_reactions]
 
-    def get_latest_messages(self, channel_id: str) -> List[Message]:
+    def get_latest_messages(self, channel_id: str, history_days: int = 30) -> List[Message]:
         if channel_id in self.channel_messages:
             return self.channel_messages[channel_id]
         return self.messages
@@ -686,7 +686,7 @@ def test_review_started_broadcast_to_all_requested_team_channels():
 
 
 class NotInChannelSlackBackend(MockSlackBackend):
-    def get_latest_messages(self, channel_id: str) -> List[Message]:
+    def get_latest_messages(self, channel_id: str, history_days: int = 30) -> List[Message]:
         if channel_id == "C_BLOCKED":
             raise SlackChannelAccessError(channel_id, "not_in_channel")
         return super().get_latest_messages(channel_id)

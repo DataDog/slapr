@@ -26,6 +26,10 @@ if review_map_path:
         default_channel_id=os.environ["SLACK_CHANNEL_ID"],
     )
 
+slack_history_days = int(os.environ.get("SLAPR_SLACK_HISTORY_DAYS", "30"))
+if slack_history_days <= 0:
+    raise ValueError("SLAPR_SLACK_HISTORY_DAYS must be a positive integer")
+
 config = Config(
     slack_client=slack_client,
     github_client=GithubClient(
@@ -46,6 +50,7 @@ config = Config(
     emoji_commented=os.environ.get("SLAPR_EMOJI_COMMENTED", "comment"),
     emoji_partially_approved=os.environ.get("SLAPR_EMOJI_PARTIALLY_APPROVED") or None,
     review_map=review_map,
+    slack_history_days=slack_history_days,
 )
 
 main(config)

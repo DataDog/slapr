@@ -4,6 +4,7 @@
 # Copyright 2023-present Datadog, Inc.
 
 import re
+import time
 from typing import Dict, List, NamedTuple, Optional, Set
 
 import slack_sdk
@@ -32,7 +33,7 @@ class Reaction(NamedTuple):
 
 
 class SlackBackend:
-    def get_latest_messages(self, channel_id: str) -> List[Message]:
+    def get_latest_messages(self, channel_id: str, history_days: int = 30) -> List[Message]:
         raise NotImplementedError  # pragma: no cover
 
     def get_reactions(self, timestamp: str, channel_id: str) -> List[Reaction]:
@@ -52,20 +53,32 @@ class WebSlackBackend(SlackBackend):
     def __init__(self, client: slack_sdk.WebClient) -> None:
         self._client = client
 
-    def get_latest_messages(self, channel_id: str) -> List[Message]:
-        try:
-            response = self._client.conversations_history(channel=channel_id)
-        except SlackApiError as e:
-            if e.response["error"] == "not_in_channel":
-                raise SlackChannelAccessError(channel_id, "not_in_channel") from e
-            raise
-        if not response["ok"]:
-            raise RuntimeError(f"conversations_history failed for channel {channel_id}: {response}")
-        return [
-            Message(text=message.get("text", ""), timestamp=message["ts"])
-            for message in response["messages"]
-            if message["type"] == "message"
-        ]
+    def get_latest_messages(self, channel_id: str, history_days: int = 30) -> List[Message]:
+        if history_days <= 0:
+            raise ValueError("Slack history days must be a positive integer")
+        oldest = str(time.time() - history_days * 86400)
+        messages = []
+        cursor = None
+        while True:
+            kwargs = {"channel": channel_id, "oldest": oldest, "inclusive": True, "limit": 200}
+            if cursor:
+                kwargs["cursor"] = cursor
+            try:
+                response = self._client.conversations_history(**kwargs)
+            except SlackApiError as e:
+                if e.response["error"] == "not_in_channel":
+                    raise SlackChannelAccessError(channel_id, "not_in_channel") from e
+                raise
+            if not response["ok"]:
+                raise RuntimeError(f"conversations_history failed for channel {channel_id}: {response}")
+            messages.extend(
+                Message(text=message.get("text", ""), timestamp=message["ts"])
+                for message in response["messages"]
+                if message["type"] == "message"
+            )
+            cursor = response.get("response_metadata", {}).get("next_cursor")
+            if not cursor:
+                return messages
 
     def get_reactions(self, timestamp: str, channel_id: str) -> List[Reaction]:
         try:
@@ -130,20 +143,18 @@ class SlackClient:
     def __init__(self, *, backend: SlackBackend) -> None:
         self._backend = backend
 
-    def find_timestamp_of_review_requested_message(self, pr_url: str, channel_id: str) -> Optional[str]:
-        messages = self._backend.get_latest_messages(channel_id=channel_id)
-
+    def find_timestamps_of_review_requested_messages(
+        self, pr_url: str, channel_id: str, history_days: int = 30
+    ) -> List[str]:
+        messages = self._backend.get_latest_messages(channel_id=channel_id, history_days=history_days)
+        timestamps = []
         for message in messages:
             for match in re.finditer(PR_URL_PATTERN, message.text):
-                # Examples:
-                # https://github.com/owner/repo/pull/6/files
-                # https://github.com/owner/repo/pull/6/s
                 url = match.group("url")
-
-                if url.startswith(pr_url):
-                    return message.timestamp
-
-        return None
+                if url == pr_url or any(url.startswith(pr_url + suffix) for suffix in ("/", "?", "#")):
+                    timestamps.append(message.timestamp)
+                    break
+        return list(dict.fromkeys(timestamps))
 
     def get_emojis_for_user(self, timestamp: str, channel_id: str, user_id: str) -> Set[str]:
         reactions = self._backend.get_reactions(timestamp=timestamp, channel_id=channel_id)

@@ -108,3 +108,15 @@ The server responded with: {'ok': False, 'error': 'account_inactive'}
 ```
 
 Your `SLACK_BOT_USER_OAUTH_ACCESS_TOKEN` OAuth Token might not be valid anymore. If that's the case you should replace it with the one in `https://api.slack.com/apps/{your_app_id}/oauth`.
+
+### Slack message history
+
+Slapr paginates through channel history and updates reactions on **every message**
+containing the PR URL within the last 30 days. Links to PR subpages such as `/files`
+also match. Each message's existing bot reactions are reconciled independently.
+Thread replies are not fetched separately.
+
+Set the optional action input `slack-history-days` (environment variable
+`SLAPR_SLACK_HISTORY_DAYS`) to a positive integer to change the window. The default
+is `30`. Older messages are excluded by Slack's history API, limiting pagination
+to the configured window; busy channels may still require multiple requests.
