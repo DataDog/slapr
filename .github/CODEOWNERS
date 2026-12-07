@@ -7,7 +7,4 @@
 # Rules are matched bottom-to-top, so one team can own subdirectories
 # and another the rest of the directory.
 
-/.*                                     @DataDog/agent-devx
-/slapr/approval.py                      @DataDog/agent-devx
-/slapr/approval_config.py               @DataDog/agent-devx
-/tests/test_approval.py                 @DataDog/agent-devx
+*                                       @DataDog/agent-devx
