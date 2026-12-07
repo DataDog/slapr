@@ -32,6 +32,9 @@ approval_config_path = os.environ.get("SLAPR_APPROVAL_CONFIG")
 if approval_config_path:
     approval_config = ApprovalConfig.load(approval_config_path)
 
+slack_history_days = int(os.environ.get("SLAPR_SLACK_HISTORY_DAYS", "30"))
+if slack_history_days <= 0:
+    raise ValueError("SLAPR_SLACK_HISTORY_DAYS must be a positive integer")
 config = Config(
     slack_client=slack_client,
     github_client=GithubClient(
@@ -53,6 +56,7 @@ config = Config(
     emoji_partially_approved=os.environ.get("SLAPR_EMOJI_PARTIALLY_APPROVED") or None,
     review_map=review_map,
     approval_config=approval_config,
+    slack_history_days=slack_history_days,
 )
 
 main(config)

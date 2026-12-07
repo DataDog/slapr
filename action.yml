@@ -19,6 +19,10 @@ inputs:
   approval-config:
     description: 'Path to a YAML file mapping approval states to emoji names'
     required: false
+  slack-history-days:
+    description: 'Search channel history for this many days and react to every matching PR message (positive integer)'
+    required: false
+    default: '30'
   number-of-approvals-required:
     description: 'Minimum approvals for "approved" emoji'
     required: false
@@ -58,6 +62,7 @@ runs:
     SLACK_API_TOKEN: ${{ inputs.slack-api-token }}
     SLACK_CHANNEL_ID: ${{ inputs.slack-channel-id }}
     SLAPR_BOT_USER_ID: ${{ inputs.bot-user-id }}
+    SLAPR_SLACK_HISTORY_DAYS: ${{ inputs.slack-history-days }}
     SLAPR_REVIEW_MAP: ${{ inputs.review-map }}
     SLAPR_APPROVAL_CONFIG: ${{ inputs.approval-config }}
     SLAPR_NUMBER_OF_APPROVALS_REQUIRED: ${{ inputs.number-of-approvals-required }}
