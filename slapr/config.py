@@ -28,6 +28,7 @@ class Config(NamedTuple):
 
     emoji_partially_approved: Optional[str] = None
     review_map: Optional[ReviewMap] = None
+    slack_history_days: int = 30
 
     @property
     def emojis_by_review_step(self) -> Callable[[str], int]:
