@@ -5,7 +5,7 @@
 
 from typing import List, Set, Tuple
 
-from .approval import evaluate
+from .approval import ApprovalState, evaluate
 from .config import Config
 from .github import Review
 
@@ -15,13 +15,21 @@ def select(
     reviews: List[Review],
     config: Config,
     number_of_approvals_required: int,
+    *,
+    closed: bool = False,
 ) -> Set[str]:
     progress = evaluate(
         reviewer_teams=reviewer_teams,
         reviews=reviews,
         number_of_approvals_required=number_of_approvals_required,
     )
-    return set(config.approval_rules.emojis_for(progress.state))
+    state = progress.state
+    if closed and state == ApprovalState.NONE:
+        return set()
+    if (state == ApprovalState.PARTIAL and progress.has_comment_only_review
+            and config.approval_config is None and not config.emoji_partially_approved):
+        state = ApprovalState.COMMENTED
+    return set(config.approval_rules.emojis_for(state))
 
 
 def diff(new_emojis: Set[str], existing_emojis: Set[str]) -> Tuple[Set[str], Set[str]]:

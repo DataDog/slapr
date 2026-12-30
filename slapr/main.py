@@ -48,6 +48,7 @@ def main(config: Config) -> None:
             reviews,
             config,
             number_of_approvals_required=config.number_of_approvals_required,
+            closed=pr.state == "closed",
         )
 
         new_emojis = set() if pr.state == "closed" else {config.emoji_review_started}

@@ -4,7 +4,7 @@
 # Copyright 2023-present Datadog, Inc.
 
 from enum import Enum
-from typing import List, NamedTuple, Optional
+from typing import List, NamedTuple
 
 from .github import Review
 
@@ -20,8 +20,7 @@ class ApprovalState(str, Enum):
 
 class ApprovalProgress(NamedTuple):
     state: ApprovalState
-    approvals: Optional[int]
-    required: Optional[int]
+    has_comment_only_review: bool
 
 
 def evaluate(reviewer_teams: List, reviews: List[Review], number_of_approvals_required: int) -> ApprovalProgress:
@@ -41,7 +40,7 @@ def evaluate(reviewer_teams: List, reviews: List[Review], number_of_approvals_re
 
     if "changes_requested" in unique_states:
         state = ApprovalState.BLOCKED
-    elif approval_count >= number_of_approvals_required:
+    elif approval_count > 0 and approval_count >= number_of_approvals_required:
         state = ApprovalState.COMPLETE
     elif approval_count > 0:
         state = ApprovalState.PARTIAL
@@ -52,6 +51,5 @@ def evaluate(reviewer_teams: List, reviews: List[Review], number_of_approvals_re
 
     return ApprovalProgress(
         state=state,
-        approvals=approval_count,
-        required=number_of_approvals_required,
+        has_comment_only_review="commented" in unique_states,
     )

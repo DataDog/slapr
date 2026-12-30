@@ -23,21 +23,23 @@ def _reviews(states: List[str]) -> List[Review]:
 
 
 @pytest.mark.parametrize(
-    "states, required, expected_state, expected_approvals",
+    "states, required, expected_state",
     [
-        pytest.param([], 2, ApprovalState.NONE, 0, id="none"),
-        pytest.param(["commented"], 2, ApprovalState.COMMENTED, 0, id="commented"),
-        pytest.param(["approved"], 2, ApprovalState.PARTIAL, 1, id="partial"),
-        pytest.param(["approved", "approved"], 2, ApprovalState.COMPLETE, 2, id="complete"),
-        pytest.param(["approved", "approved", "approved"], 2, ApprovalState.COMPLETE, 3, id="above-threshold"),
-        pytest.param(["approved", "changes_requested"], 2, ApprovalState.BLOCKED, 1, id="blocked"),
+        pytest.param([], 2, ApprovalState.NONE, id="none"),
+        pytest.param([], 0, ApprovalState.NONE, id="zero-threshold"),
+        pytest.param(["commented"], -1, ApprovalState.COMMENTED, id="negative-threshold"),
+        pytest.param(["approved"], 0, ApprovalState.COMPLETE, id="approved-zero-threshold"),
+        pytest.param(["commented"], 2, ApprovalState.COMMENTED, id="commented"),
+        pytest.param(["approved"], 2, ApprovalState.PARTIAL, id="partial"),
+        pytest.param(["approved", "approved"], 2, ApprovalState.COMPLETE, id="complete"),
+        pytest.param(["approved", "approved", "approved"], 2, ApprovalState.COMPLETE, id="above-threshold"),
+        pytest.param(["approved", "changes_requested"], 2, ApprovalState.BLOCKED, id="blocked"),
     ],
 )
 def test_evaluate_approval_progress(
     states: List[str],
     required: int,
     expected_state: ApprovalState,
-    expected_approvals: int,
 ) -> None:
     progress = evaluate(
         reviewer_teams=[],
@@ -46,8 +48,6 @@ def test_evaluate_approval_progress(
     )
 
     assert progress.state == expected_state
-    assert progress.approvals == expected_approvals
-    assert progress.required == required
 
 
 def test_evaluate_uses_latest_review_per_author() -> None:
@@ -62,7 +62,7 @@ def test_evaluate_uses_latest_review_per_author() -> None:
     progress = evaluate(reviewer_teams=[], reviews=reviews, number_of_approvals_required=2)
 
     assert progress.state == ApprovalState.PARTIAL
-    assert progress.approvals == 1
+    assert progress.has_comment_only_review
 
 
 def test_load_approval_config(tmp_path: Path) -> None:
@@ -94,6 +94,9 @@ states:
     "contents, expected_error",
     [
         pytest.param("[]", "must be a mapping", id="root-not-mapping"),
+        pytest.param("version: [", "Invalid YAML data", id="malformed-yaml"),
+        pytest.param("version: true\nstates: {}", "version must be 1", id="boolean-version"),
+        pytest.param("version: 1.0\nstates: {}", "version must be 1", id="float-version"),
         pytest.param("version: 2\nstates: {}", "version must be 1", id="unsupported-version"),
         pytest.param("version: 1\nstates: []", "states must be a mapping", id="states-not-mapping"),
         pytest.param("version: 1\nstates: {}\nextra: true", "unknown approval config keys: extra", id="unknown-key"),
@@ -135,3 +138,7 @@ def test_legacy_inputs_create_equivalent_rules() -> None:
     assert config.emojis_for(ApprovalState.BLOCKED) == ("changes_requested",)
     assert config.emojis_for(ApprovalState.PARTIAL) == ("next_track_button",)
     assert config.emojis_for(ApprovalState.COMPLETE) == ("ship",)
+
+
+def test_empty_legacy_emojis_suppress_reactions() -> None:
+    assert ApprovalConfig.from_legacy("", "", "", "").ordered_emojis == ()

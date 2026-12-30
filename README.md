@@ -50,7 +50,7 @@ is normalized into these states:
 | `partial`   | At least one approval exists, but the threshold is not met.    |
 | `complete`  | The configured approval threshold is met.                      |
 | `blocked`   | An applicable reviewer has requested changes.                  |
-| `unknown`   | Approval progress cannot be determined by an evaluation source. |
+| `unknown`   | Reserved in version 1. The built-in approval count never returns this state. |
 
 Create a versioned YAML file whose values are ordered lists of Slack emoji names:
 
@@ -81,9 +81,12 @@ with:
 ```
 
 State keys may be omitted or assigned an empty list to suppress their reactions.
+Slapr shows `none` reactions only while the PR is open and removes them on close or merge.
 An emoji may only be assigned to one state. When `approval-config` is omitted,
 Slapr translates the existing `emoji-commented`, `emoji-changes-requested`,
 `emoji-partially-approved`, and `emoji-approved` inputs into equivalent rules.
+If no partial emoji is set, a below-threshold approval can still show the comment
+emoji when another applicable reviewer left a comment-only review.
 When it is set, the file replaces those four review-state mappings; lifecycle
 inputs such as `emoji-review-started`, `emoji-merged`, and `emoji-closed` are unchanged.
 

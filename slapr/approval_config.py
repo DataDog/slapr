@@ -28,8 +28,11 @@ class ApprovalConfig:
 
     @classmethod
     def load(cls, file_path: str) -> "ApprovalConfig":
-        with open(file_path, encoding="utf-8") as config_file:
-            raw_config = yaml.safe_load(config_file)
+        try:
+            with open(file_path, encoding="utf-8") as config_file:
+                raw_config = yaml.safe_load(config_file)
+        except yaml.YAMLError as error:
+            raise ValueError(f"Invalid YAML data for approval config: {file_path}") from error
 
         if not isinstance(raw_config, dict):
             raise ValueError("approval config must be a mapping")
@@ -39,7 +42,8 @@ class ApprovalConfig:
             formatted_keys = ", ".join(sorted(str(key) for key in unknown_keys))
             raise ValueError(f"unknown approval config keys: {formatted_keys}")
 
-        if raw_config.get("version") != 1:
+        version = raw_config.get("version")
+        if type(version) is not int or version != 1:
             raise ValueError("approval config version must be 1")
 
         raw_states = raw_config.get("states")
@@ -85,13 +89,12 @@ class ApprovalConfig:
         emoji_approved: str,
     ) -> "ApprovalConfig":
         emojis_by_state = {
-            ApprovalState.COMMENTED: [emoji_commented],
-            ApprovalState.BLOCKED: [emoji_needs_change],
-            ApprovalState.COMPLETE: [emoji_approved],
+            ApprovalState.COMMENTED: emoji_commented,
+            ApprovalState.BLOCKED: emoji_needs_change,
+            ApprovalState.COMPLETE: emoji_approved,
+            ApprovalState.PARTIAL: emoji_partially_approved,
         }
-        if emoji_partially_approved:
-            emojis_by_state[ApprovalState.PARTIAL] = [emoji_partially_approved]
-        return cls(emojis_by_state)
+        return cls({state: [emoji] for state, emoji in emojis_by_state.items() if emoji})
 
     def emojis_for(self, state: ApprovalState) -> Tuple[str, ...]:
         return self._emojis_by_state[state]
