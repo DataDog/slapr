@@ -8,6 +8,8 @@ from typing import Dict, List, Optional, Set
 import pytest
 
 import slapr
+from slapr.approval import ApprovalState
+from slapr.approval_config import ApprovalConfig
 from slapr.config import Config
 from slapr.github import GithubBackend, GithubClient, PullRequest, Review
 from slapr.review_map import ReviewMap
@@ -297,6 +299,13 @@ def test_on_pull_request_review(
             id="partial-emoji-not-configured",
         ),
         pytest.param(
+            [Review(state="approved", user=_user("alice")), Review(state="commented", user=_user("bob"))],
+            [],
+            None,
+            ["test_review_started", "test_commented"],
+            id="legacy-partial-with-comment",
+        ),
+        pytest.param(
             [
                 Review(state="approved", user=_user("alice")),
                 Review(state="commented", user=_user("bob")),
@@ -349,6 +358,56 @@ def test_multiple_approvals(
     slapr.main(config)
 
     assert slack_backend.emojis == expected_emojis
+
+
+@pytest.mark.parametrize(
+    "states, existing, pr, expected",
+    [
+        pytest.param(["approved"], [], "open", ["test_review_started", "partial", "one"], id="partial"),
+        pytest.param(["approved", "approved"], ["partial", "one"], "open", ["test_review_started", "ship"],
+                     id="partial-to-complete"),
+        pytest.param(["changes_requested"], ["partial", "one"], "open", ["test_review_started"],
+                     id="partial-to-suppressed"),
+        pytest.param([], [], "open", ["test_review_started", "waiting"], id="none-open"),
+        pytest.param([], ["waiting"], "closed", ["test_closed"], id="none-closed"),
+        pytest.param([], ["waiting"], "merged", ["test_merged"], id="none-merged"),
+    ],
+)
+def test_configured_reactions(states, existing, pr, expected) -> None:
+    messages = [Message(text="Need review <https://github.com/example/repo/pull/42>", timestamp="yyyy-mm-dd")]
+    reactions = [Reaction(emoji=emoji, user_ids=["U1234"]) for emoji in existing]
+    slack_backend = MockSlackBackend(messages=messages, target_message=messages[0], reactions=reactions)
+    github_backend = MockGithubBackend(
+        reviews=[Review(state=state, user=_user(str(index))) for index, state in enumerate(states)],
+        event=MOCK_EVENT,
+        pr=PullRequest(state="open" if pr == "open" else "closed", merged=pr == "merged", mergeable_state="clean"),
+    )
+    approval_config = ApprovalConfig(
+        {
+            ApprovalState.NONE: ["waiting"],
+            ApprovalState.PARTIAL: ["partial", "one"],
+            ApprovalState.COMPLETE: ["ship"],
+            ApprovalState.BLOCKED: [],
+        }
+    )
+
+    config = Config(
+        slack_client=SlackClient(backend=slack_backend),
+        github_client=GithubClient(backend=github_backend),
+        slack_channel_id="C1234",
+        slapr_bot_user_id="U1234",
+        number_of_approvals_required=2,
+        emoji_review_started="test_review_started",
+        emoji_approved="test_approved",
+        emoji_needs_change="test_needs_change",
+        emoji_merged="test_merged",
+        emoji_closed="test_closed",
+        emoji_commented="test_commented",
+        approval_config=approval_config,
+    )
+    slapr.main(config)
+
+    assert slack_backend.emojis == expected
 
 
 @pytest.mark.parametrize(
