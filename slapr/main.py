@@ -146,36 +146,46 @@ def _apply_emojis_to_channel(
         return
 
     for timestamp in timestamps:
+        _apply_emojis_to_message(config, slack, new_emojis, channel_id, timestamp)
+
+
+def _apply_emojis_to_message(
+    config: Config,
+    slack: SlackClient,
+    new_emojis: Set[str],
+    channel_id: str,
+    timestamp: str,
+) -> None:
+    try:
+        existing_emojis = slack.get_emojis_for_user(
+            timestamp=timestamp, channel_id=channel_id, user_id=config.slapr_bot_user_id
+        )
+    except SlackChannelAccessError as e:
+        _log_channel_access_error(config, e)
+        raise
+
+    print(f"[{timestamp}] Existing emojis: {', '.join(existing_emojis)}")
+
+    emojis_to_add, emojis_to_remove = emojis.diff(new_emojis=new_emojis, existing_emojis=existing_emojis)
+
+    sorted_emojis_to_add = sorted(emojis_to_add, key=config.emojis_by_review_step)
+
+    print(f"[{timestamp}] Emojis to add (ordered) : {', '.join(sorted_emojis_to_add)}")
+    print(f"[{timestamp}] Emojis to remove        : {', '.join(emojis_to_remove)}")
+
+    for emoji in sorted_emojis_to_add:
         try:
-            existing_emojis = slack.get_emojis_for_user(
-                timestamp=timestamp, channel_id=channel_id, user_id=config.slapr_bot_user_id
-            )
+            slack.add_reaction(timestamp=timestamp, emoji=emoji, channel_id=channel_id)
         except SlackChannelAccessError as e:
             _log_channel_access_error(config, e)
             raise
 
-        print(f"[{timestamp}] Existing emojis: {', '.join(existing_emojis)}")
-
-        emojis_to_add, emojis_to_remove = emojis.diff(new_emojis=new_emojis, existing_emojis=existing_emojis)
-
-        sorted_emojis_to_add = sorted(emojis_to_add, key=config.emojis_by_review_step)
-
-        print(f"[{timestamp}] Emojis to add (ordered) : {', '.join(sorted_emojis_to_add)}")
-        print(f"[{timestamp}] Emojis to remove        : {', '.join(emojis_to_remove)}")
-
-        for emoji in sorted_emojis_to_add:
-            try:
-                slack.add_reaction(timestamp=timestamp, emoji=emoji, channel_id=channel_id)
-            except SlackChannelAccessError as e:
-                _log_channel_access_error(config, e)
-                raise
-
-        for emoji in emojis_to_remove:
-            try:
-                slack.remove_reaction(timestamp=timestamp, emoji=emoji, channel_id=channel_id)
-            except SlackChannelAccessError as e:
-                _log_channel_access_error(config, e)
-                raise
+    for emoji in emojis_to_remove:
+        try:
+            slack.remove_reaction(timestamp=timestamp, emoji=emoji, channel_id=channel_id)
+        except SlackChannelAccessError as e:
+            _log_channel_access_error(config, e)
+            raise
 
 
 def _log_channel_access_error(config: Config, error: SlackChannelAccessError) -> None:
