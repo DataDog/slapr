@@ -7,6 +7,7 @@ import os
 
 import github
 import slack_sdk
+from slack_sdk.http_retry.builtin_handlers import RateLimitErrorRetryHandler
 
 from .approval_config import ApprovalConfig
 from .config import Config
@@ -15,7 +16,9 @@ from .main import main
 from .review_map import ReviewMap
 from .slack import SlackClient, WebSlackBackend
 
-slack_backend = WebSlackBackend(client=slack_sdk.WebClient(os.environ["SLACK_API_TOKEN"]))
+slack_web_client = slack_sdk.WebClient(os.environ["SLACK_API_TOKEN"])
+slack_web_client.retry_handlers.append(RateLimitErrorRetryHandler(max_retry_count=3))
+slack_backend = WebSlackBackend(client=slack_web_client)
 slack_client = SlackClient(backend=slack_backend)
 
 review_map = None
@@ -31,6 +34,10 @@ approval_config = None
 approval_config_path = os.environ.get("SLAPR_APPROVAL_CONFIG")
 if approval_config_path:
     approval_config = ApprovalConfig.load(approval_config_path)
+
+slack_history_days = int(os.environ.get("SLAPR_SLACK_HISTORY_DAYS") or "30")
+if slack_history_days <= 0:
+    raise ValueError("SLAPR_SLACK_HISTORY_DAYS must be a positive integer")
 
 config = Config(
     slack_client=slack_client,
@@ -53,6 +60,7 @@ config = Config(
     emoji_partially_approved=os.environ.get("SLAPR_EMOJI_PARTIALLY_APPROVED") or None,
     review_map=review_map,
     approval_config=approval_config,
+    slack_history_days=slack_history_days,
 )
 
 main(config)

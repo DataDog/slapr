@@ -16,6 +16,18 @@ class MockSlackBackendForResolve(SlackBackend):
     def __init__(self, channel_map):
         self._channel_map = channel_map  # {"channel-name": "C_ID"}
 
+    def get_latest_messages(self, channel_id, history_days=30):
+        raise NotImplementedError  # pragma: no cover
+
+    def get_reactions(self, timestamp, channel_id):
+        raise NotImplementedError  # pragma: no cover
+
+    def add_reaction(self, timestamp, emoji, channel_id):
+        raise NotImplementedError  # pragma: no cover
+
+    def remove_reaction(self, timestamp, emoji, channel_id):
+        raise NotImplementedError  # pragma: no cover
+
     def resolve_channel_names(self, names):
         return {name: self._channel_map[name] for name in names if name in self._channel_map}
 

@@ -132,17 +132,30 @@ def _apply_emojis_to_channel(
 ) -> None:
     channel_label = _channel_label(config, channel_id)
     try:
-        timestamp = slack.find_timestamp_of_review_requested_message(pr_url=pr_url, channel_id=channel_id)
+        timestamps = slack.find_timestamps_of_review_requested_messages(
+            pr_url=pr_url, channel_id=channel_id, history_days=config.slack_history_days
+        )
     except SlackChannelAccessError as e:
         _log_channel_access_error(config, e)
         raise
 
-    print(f"Slack message timestamp for channel {channel_label}: {timestamp}")
+    print(f"Slack message timestamps for channel {channel_label}: {timestamps}")
 
-    if timestamp is None:
+    if not timestamps:
         print(f"No message found requesting review for PR: {pr_url} in channel {channel_label}")
         return
 
+    for timestamp in timestamps:
+        _apply_emojis_to_message(config, slack, new_emojis, channel_id, timestamp)
+
+
+def _apply_emojis_to_message(
+    config: Config,
+    slack: SlackClient,
+    new_emojis: Set[str],
+    channel_id: str,
+    timestamp: str,
+) -> None:
     try:
         existing_emojis = slack.get_emojis_for_user(
             timestamp=timestamp, channel_id=channel_id, user_id=config.slapr_bot_user_id
@@ -151,14 +164,14 @@ def _apply_emojis_to_channel(
         _log_channel_access_error(config, e)
         raise
 
-    print(f"Existing emojis: {', '.join(existing_emojis)}")
+    print(f"[{timestamp}] Existing emojis: {', '.join(existing_emojis)}")
 
     emojis_to_add, emojis_to_remove = emojis.diff(new_emojis=new_emojis, existing_emojis=existing_emojis)
 
     sorted_emojis_to_add = sorted(emojis_to_add, key=config.emojis_by_review_step)
 
-    print(f"Emojis to add (ordered) : {', '.join(sorted_emojis_to_add)}")
-    print(f"Emojis to remove        : {', '.join(emojis_to_remove)}")
+    print(f"[{timestamp}] Emojis to add (ordered) : {', '.join(sorted_emojis_to_add)}")
+    print(f"[{timestamp}] Emojis to remove        : {', '.join(emojis_to_remove)}")
 
     for emoji in sorted_emojis_to_add:
         try:

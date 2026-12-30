@@ -30,6 +30,7 @@ class Config(NamedTuple):
     emoji_partially_approved: Optional[str] = None
     review_map: Optional[ReviewMap] = None
     approval_config: Optional[ApprovalConfig] = None
+    slack_history_days: int = 30
 
     @property
     def approval_rules(self) -> ApprovalConfig:

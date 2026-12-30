@@ -152,6 +152,18 @@ jobs:
 `emoji-partially-approved` is opt-in. When it is not configured, approvals below
 the required count do not add a separate status emoji, preserving the existing behavior.
 
+## Slack message history
+
+Slapr paginates through channel history and updates reactions on **every message**
+containing the PR URL within the last 30 days. Links to PR subpages such as `/files`
+also match. Each message's existing bot reactions are reconciled independently.
+Thread replies are not fetched separately.
+
+Set the optional action input `slack-history-days` (environment variable
+`SLAPR_SLACK_HISTORY_DAYS`) to a positive integer to change the window. The default
+is `30`. Older messages are excluded by Slack's history API, limiting pagination
+to the configured window; busy channels may still require multiple requests.
+
 ## Troubleshoot
 
 If you get the following error during Slapr run:
