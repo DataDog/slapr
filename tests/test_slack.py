@@ -20,8 +20,11 @@ def test_paginated_history_matches_all_pr_posts() -> None:
         {
             "ok": True,
             "messages": [
+                {"type": "message", "text": "<https://github.com/org/repo/pull/42>", "ts": "300"},
                 {"type": "message", "text": "<https://github.com/org/repo/pull/42/files|PR> "
                  "<https://github.com/org/repo/pull/42>", "ts": "200"},
+                {"type": "message", "text": "<https://github.com/org/repo/pull/42?w=1>", "ts": "180"},
+                {"type": "message", "text": "<https://github.com/org/repo/pull/42#discussion_r1>", "ts": "160"},
                 {"type": "message", "ts": "150"},
             ],
             "response_metadata": {"next_cursor": ""},
@@ -31,7 +34,7 @@ def test_paginated_history_matches_all_pr_posts() -> None:
     with patch("slapr.slack.time.time", return_value=4000000):
         assert client.find_timestamps_of_review_requested_messages(
             "https://github.com/org/repo/pull/42", "C1", history_days=7
-        ) == ["300", "200"]
+        ) == ["300", "200", "180", "160"]
     api.conversations_history.assert_has_calls([
         call(channel="C1", oldest="3395200", inclusive=True, limit=200),
         call(channel="C1", oldest="3395200", inclusive=True, limit=200, cursor="page2"),
@@ -41,11 +44,21 @@ def test_paginated_history_matches_all_pr_posts() -> None:
 
 def test_default_history_window() -> None:
     api = Mock()
-    api.conversations_history.return_value = {"ok": True, "messages": []}
+    api.conversations_history.return_value = {"ok": True, "messages": [], "response_metadata": None}
     with patch("slapr.slack.time.time", return_value=4000000):
         assert WebSlackBackend(api).get_latest_messages("C1") == []
     api.conversations_history.assert_called_once_with(
         channel="C1", oldest="1408000", inclusive=True, limit=200
+    )
+
+
+def test_large_history_window_clamps_oldest_to_zero() -> None:
+    api = Mock()
+    api.conversations_history.return_value = {"ok": True, "messages": []}
+    with patch("slapr.slack.time.time", return_value=1000):
+        assert WebSlackBackend(api).get_latest_messages("C1", history_days=30) == []
+    api.conversations_history.assert_called_once_with(
+        channel="C1", oldest="0", inclusive=True, limit=200
     )
 
 

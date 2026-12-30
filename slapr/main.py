@@ -154,14 +154,14 @@ def _apply_emojis_to_channel(
             _log_channel_access_error(config, e)
             raise
 
-        print(f"Existing emojis: {', '.join(existing_emojis)}")
+        print(f"[{timestamp}] Existing emojis: {', '.join(existing_emojis)}")
 
         emojis_to_add, emojis_to_remove = emojis.diff(new_emojis=new_emojis, existing_emojis=existing_emojis)
 
         sorted_emojis_to_add = sorted(emojis_to_add, key=config.emojis_by_review_step)
 
-        print(f"Emojis to add (ordered) : {', '.join(sorted_emojis_to_add)}")
-        print(f"Emojis to remove        : {', '.join(emojis_to_remove)}")
+        print(f"[{timestamp}] Emojis to add (ordered) : {', '.join(sorted_emojis_to_add)}")
+        print(f"[{timestamp}] Emojis to remove        : {', '.join(emojis_to_remove)}")
 
         for emoji in sorted_emojis_to_add:
             try:

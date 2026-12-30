@@ -56,7 +56,7 @@ class WebSlackBackend(SlackBackend):
     def get_latest_messages(self, channel_id: str, history_days: int = 30) -> List[Message]:
         if history_days <= 0:
             raise ValueError("Slack history days must be a positive integer")
-        oldest = str(time.time() - history_days * 86400)
+        oldest = str(max(0, time.time() - history_days * 86400))
         messages = []
         cursor = None
         while True:
@@ -76,7 +76,7 @@ class WebSlackBackend(SlackBackend):
                 for message in response["messages"]
                 if message["type"] == "message"
             )
-            cursor = response.get("response_metadata", {}).get("next_cursor")
+            cursor = (response.get("response_metadata") or {}).get("next_cursor")
             if not cursor:
                 return messages
 
