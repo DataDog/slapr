@@ -1,6 +1,7 @@
 from unittest.mock import Mock, call, patch
 
 import pytest
+from slack_sdk.errors import SlackApiError
 
 from slapr.main import _apply_emojis_to_channel
 from slapr.slack import SlackClient, WebSlackBackend
@@ -83,3 +84,22 @@ def test_reactions_are_reconciled_for_each_message() -> None:
     assert slack.get_emojis_for_user.call_count == 2
     slack.add_reaction.assert_called_once_with(timestamp="300", emoji="approved", channel_id="C1")
     slack.remove_reaction.assert_called_once_with(timestamp="300", emoji="old", channel_id="C1")
+
+
+def test_remove_reaction_ignores_already_removed_reaction() -> None:
+    api = Mock()
+    response = {"ok": False, "error": "no_reaction"}
+    api.reactions_remove.side_effect = SlackApiError("Reaction is already removed", response)
+
+    WebSlackBackend(api).remove_reaction(timestamp="300", emoji="old", channel_id="C1")
+
+    api.reactions_remove.assert_called_once_with(channel="C1", name="old", timestamp="300")
+
+
+def test_remove_reaction_raises_other_api_errors() -> None:
+    api = Mock()
+    response = {"ok": False, "error": "internal_error"}
+    api.reactions_remove.side_effect = SlackApiError("Slack failed", response)
+
+    with pytest.raises(SlackApiError):
+        WebSlackBackend(api).remove_reaction(timestamp="300", emoji="old", channel_id="C1")

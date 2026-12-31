@@ -127,10 +127,15 @@ class WebSlackBackend(SlackBackend):
         try:
             self._client.reactions_remove(channel=channel_id, name=emoji, timestamp=timestamp)
         except SlackApiError as e:
-            if e.response['error'] == 'not_in_channel':
+            if e.response['error'] == 'no_reaction':
+                print(
+                    f'Warning: Message {timestamp} reaction {emoji} was already removed within channel {channel_id}'
+                )
+            elif e.response['error'] == 'not_in_channel':
                 raise SlackChannelAccessError(channel_id, "not_in_channel") from e
-            print(f'Error: reactions_remove failed for channel {channel_id}, emoji {emoji}, timestamp {timestamp}: {e}')
-            raise
+            else:
+                print(f'Error: reactions_remove failed for channel {channel_id}, emoji {emoji}, timestamp {timestamp}: {e}')
+                raise
 
     def resolve_channel_names(self, names: Set[str]) -> Dict[str, str]:
         """Resolve channel names to channel IDs using conversations_list with pagination."""
